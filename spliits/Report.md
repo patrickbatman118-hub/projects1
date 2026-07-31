@@ -164,6 +164,27 @@ Refresh Token Revocation → PostgreSQL (persisted in revoked_tokens table)
 
 **Fault tolerance**: Both `revoke_jti()` and `is_revoked()` catch `redis.exceptions.ConnectionError` and `redis.exceptions.TimeoutError`, returning HTTP 503 instead of crashing — the system degrades gracefully if Redis is unreachable
 
+### Redis Failure Handling — Design Note
+
+### The Problem
+
+Redis lives in RAM. If it crashes, all revoked JTIs are gone. When it restarts it comes back empty — previously revoked tokens look valid again. Redis snapshots reduce the risk but don't eliminate it: any revocation between the last snapshot and the crash is permanently lost.
+
+A pure Redis revocation system has no answer for this.
+
+### The Solution — Postgres as Source of Truth
+
+Every revocation writes to **both** Postgres and Redis. Postgres is always current. Redis is always fast. Under normal operation Redis handles every check. Under failure, Postgres is the fallback.
+
+On Redis crash → fall back to Postgres immediately. No revoked token slips through.
+
+On Redis recovery → don't trust Redis alone yet. Start a timer equal to the maximum access token TTL (e.g. 15 minutes). During that window check both Redis and Postgres on every request. After the window closes, every token issued before the crash has naturally expired anyway — Redis is trusted alone again.
+
+### Why the TTL Window Works
+
+Access tokens expire on their own. 15 minutes after Redis restarts, no pre-crash token can still be valid — revoked or not. The dual-check window covers exactly that gap, after which Postgres fallback becomes pointless.
+
+
 ### 4.3 Role-Based Access Control (RBAC) with Scope-Based Authorization
 
 The authorization system uses JWT scopes combined with a custom [PolicyEngine](./app/policy/policy_engine.py):
