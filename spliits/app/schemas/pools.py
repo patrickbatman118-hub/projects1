@@ -11,7 +11,7 @@ class pool(BaseModel):
     title: str
     description: str
     total_cost: float = Field(gt=0)
-    max_members: int = Field(gte=2)
+    max_members: int = Field(ge=2)
     category: PoolCategory
 
 class UserResponsePool(BaseModel):

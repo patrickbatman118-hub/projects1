@@ -18,5 +18,5 @@ class notifications(Base):
 
     __table_args__ = (
         Index('idx_receiver_id_created_at', receiver_id, created_at.desc()),
-        Index('idx_notifications_unread_by_user','receiver_id',postgresql_where=(is_read == False) ),
+        Index('idx_notifications_unread_by_user',receiver_id,postgresql_where=(is_read == False) ),
     )
